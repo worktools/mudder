@@ -15,10 +15,11 @@
             let
                 store $ :store reel
                 states $ :states store
-                prompt-plugin $ use-prompt (>> states :prompt)
+                prompt-plugin $ use-prompt-with (>> states :prompt)
                   {} (:text "|Add Swagger JSON here") (:multiline? true)
                     :input-style $ {} (:height |50vh) (:font-family ui/font-code)
                     :card-style $ {} $ :max-width |60vw
+                  , prompt-state-op
                 focus $ :focus store
                 api-data $ :api-data store
               div
@@ -81,8 +82,7 @@
                     space-x 4
                     match (:clipboard store)
                       (:some clipboard)
-                        if
-                          non-nil? $ schema/to-json clipboard
+                        if (schema/has-json-value? clipboard)
                           Some $ <>
                             decode-map-as
                               .unwrap-or
@@ -221,8 +221,9 @@
         'comp-named $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-named (states memory focus-data on-op)
             let
-                name-plugin $ use-prompt (>> states :name)
+                name-plugin $ use-prompt-with (>> states :name)
                   {} $ :text "|Name this item"
+                  , prompt-state-op
               div ({})
                 div ({})
                   button $ {} (:style ui/button) (:inner-text |Save)
@@ -260,6 +261,26 @@
             Fn schema/Op $ -> Unit
             -> respo.schema/Component
             :features :io :state
+        'prompt-state-op $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn prompt-state-op (cursor payload)
+            schema/Op :states
+              decode-map-as cursor $ List app.schema/CursorKey
+              decode-map-as payload $ Map app.schema/CursorKey app.schema/WidgetField
+          :examples $ []
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> schema/Op) (:open :decode)
+          :tests $ [] $ %{} 'TestEntry (:name |accepts-prompt-state)
+            :code $ quote $ do
+              assert=
+                schema/Op :states ([] :prompt :modal)
+                  {} (:show? false) (:text |draft)
+                prompt-state-op ([] :prompt :modal)
+                  {} (:show? false) (:text |draft)
+              assert=
+                schema/Op :states ([] :name)
+                  {} $ :show? true
+                prompt-state-op ([] :name)
+                  {} $ :show? true
+            :tags $ #{} :unit
         'schema-node $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn schema-node (value)
             match value
@@ -293,7 +314,7 @@
             respo.comp.space :refer $ space-x space-y
             reel.comp.reel :refer $ comp-typed-reel
             app.config :refer $ dev?
-            respo-alerts.core :refer $ use-prompt
+            respo-alerts.core :refer $ use-prompt-with
             app.schema :as schema
             |copy-text-to-clipboard :default copy!
     'app.config $ %{} 'FileEntry
@@ -314,12 +335,7 @@
       :defs $ {}
         '*reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *reel
-            %{} typed/State (:base schema/store) (:store schema/store)
-              :records $ []
-              :pointer None
-              :stopped? false
-              :display? false
-              :merged? false
+            typed/State :base schema/store :store schema/store :records ([]) :pointer None :stopped? false :display? false :merged? false
           :examples $ []
           :schema $ quote $ Ref (typed/State schema/Op schema/Store)
         '*storage-ready? $ %{} 'CodeEntry (:doc |)
@@ -567,7 +583,7 @@
                               , :clipboard
                             , :memory
           :examples $ []
-          :schema $ quote $ Fn V (-> Store) (:generics V)
+          :schema $ quote $ Fn V (-> Store) (:generics V) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |preserves-non-json-extensions)
             :code $ quote $ let
                 source $ {} (|type |object)
@@ -594,7 +610,12 @@
               (string? raw) raw
               true $ LegacyValue :raw raw
           :examples $ []
-          :schema $ quote $ Fn Input (-> JsonValue) (:generics Input)
+          :schema $ quote $ Fn Input (-> JsonValue) (:generics Input) (:open :decode)
+        'has-json-value? $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn has-json-value? (value)
+            non-nil? $ to-json value
+          :examples $ []
+          :schema $ quote $ Fn JsonValue (-> Bool) (:open :reflect)
         'normalize-op $ %{} 'CodeEntry
           :doc "|Accept application Op values and adapt legacy widget state events."
           :code $ quote $ defn normalize-op (op)
@@ -649,6 +670,7 @@
           :schema $ quote $ Fn (Option T)
             -> $ Option $ Map String JsonValue
             :generics T
+            :open :decode
         'read-tree $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-tree (value path)
             match (destruct-list path)
@@ -738,6 +760,8 @@
                     let
                         child $ .unwrap-or (get fields key) (JsonNull :null)
                       assoc fields key $ write-tree child tail value
+                  (JsonNull _)
+                    write-tree ({}) path value
                   _ $ from-json $ assoc-in (to-json tree) path (to-json value)
           :examples $ []
           :schema $ quote $ Fn JsonValue (List String) JsonValue (-> JsonValue)
@@ -893,7 +917,9 @@
                     , |paste 3
                   archived $ app.schema/serialize-store edited
                 assert=
-                  Some $ assoc-in raw ([] |nullable |child) true
+                  Some $ {}
+                    |nullable $ {} $ |child true
+                    |flag false
                   get archived :api-data
                 assert= (Some raw) (get archived :version-0)
                 assert= edited $ app.schema/decode-store archived
