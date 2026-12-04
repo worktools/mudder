@@ -221,6 +221,7 @@
         'comp-named $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-named (states memory focus-data on-op)
             let
+                states $ decode-map-as states $ Map Dynamic Dynamic
                 name-plugin $ use-prompt-with (>> states :name)
                   {} $ :text "|Name this item"
                   , prompt-state-op
@@ -255,11 +256,12 @@
                             :inner-text "|✕"
                 .render name-plugin
           :examples $ []
-          :schema $ quote $ Fn respo.schema/States
+          :schema $ quote $ Fn T
             Map String $ Option schema/JsonValue
             Option schema/JsonValue
             Fn schema/Op $ -> Unit
             -> respo.schema/Component
+            :generics T
             :features :io :state
         'prompt-state-op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn prompt-state-op (cursor payload)
