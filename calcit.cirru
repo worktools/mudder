@@ -45,7 +45,7 @@
                         .show prompt-plugin d! $ fn (text)
                           hint-fn $ Fn String $ -> Unit
                           on-op $ schema/Op :api-data $ schema/schema-from-json
-                            to-calcit-data $ js/JSON.parse text
+                            calcit.js/to-calcit-data $ js/JSON.parse text
                         , &unit
                     space-x 8
                     button $ {} (:style ui/button) (:inner-text |Reset)
@@ -70,8 +70,8 @@
                         let
                             data $ match api-data
                               (:some data)
-                                to-js-data $ schema/to-json data
-                              (:none) (to-js-data nil)
+                                calcit.js/to-js-data $ schema/to-json data
+                              (:none) (calcit.js/to-js-data nil)
                           copy! $ js/JSON.stringify data nil 2
                           js/console.log |Copied data
                   space-x 0
@@ -358,7 +358,7 @@
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
-            when config/dev? $ load-console-formatter!
+            when config/dev? $ calcit.js/load-console-formatter!
             render-app!
             add-watch! *reel :changes $ fn (reel prev) (render-app!)
             when config/dev? $ listen-devtools! |k on-control!
