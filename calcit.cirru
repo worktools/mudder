@@ -44,40 +44,60 @@
                         ; println $ :content state
                         .show prompt-plugin d! $ fn (text)
                           hint-fn $ Fn String $ -> Unit
-                          on-op $ schema/Op :api-data $ schema/schema-from-json
-                            calcit.js/to-calcit-data $ js/JSON.parse text
+                          on-op $ schema/Op :api-data $ schema/parse-json-schema text
                         , &unit
                     space-x 8
                     button $ {} (:style ui/button) (:inner-text |Reset)
                       :on-click $ fn (e d!)
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn schema/Op $ -> Unit
+                          -> Unit
                         d! $ schema/Op :reset
                     space-x 24
                     button $ {} (:style ui/button) (:inner-text |Array)
                       :on-click $ fn (e d!)
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn schema/Op $ -> Unit
+                          -> Unit
                         d! $ schema/Op :wrap-array
                     space-x 8
                     button $ {} (:style ui/button) (:inner-text |Object)
                       :on-click $ fn (e d!)
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn schema/Op $ -> Unit
+                          -> Unit
                         d! $ schema/Op :wrap-object
                     space-x 8
                     button $ {} (:style ui/button) (:inner-text "|Set bool")
                       :on-click $ fn (e d!)
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn schema/Op $ -> Unit
+                          -> Unit
                         d! $ schema/Op :set-bool
                   space-x 0
                   div ({})
                     button $ {} (:style ui/button) (:inner-text "|Copy Text")
                       :on-click $ fn (e d!)
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn schema/Op $ -> Unit
+                          -> Unit
+                          :features :io :js-ffi
                         let
-                            data $ match api-data
+                            text $ match api-data
                               (:some data)
-                                calcit.js/to-js-data $ schema/to-json data
-                              (:none) (calcit.js/to-js-data nil)
-                          copy! $ js/JSON.stringify data nil 2
-                          js/console.log |Copied data
+                                json:pretty $ schema/json->core-json data
+                              (:none) |null
+                            copy-fn $ js-cast copy! $ Fn String (-> Unit)
+                          copy-fn text
+                          js/console.log |Copied text
+                        , &unit
                   space-x 0
                   div ({})
                     button $ {} (:style ui/button) (:inner-text "|Copy Tree")
                       :on-click $ fn (e d!)
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn schema/Op $ -> Unit
+                          -> Unit
                         d! $ schema/Op :copy
                     space-x 4
                     match (:clipboard store)
@@ -86,7 +106,9 @@
                           Some $ <>
                             decode-map-as
                               .unwrap-or
-                                get (schema/to-json clipboard) |type
+                                match clipboard
+                                  (Map m) (get m |type)
+                                  _ None
                                 , |
                               , 'String
                             {} (:font-family ui/font-fancy)
@@ -96,6 +118,9 @@
                     space-x 4
                     button $ {} (:style ui/button) (:inner-text "|Paste Tree")
                       :on-click $ fn (e d!)
+                        hint-fn $ Fn respo.schema/RespoEvent
+                          Fn schema/Op $ -> Unit
+                          -> Unit
                         d! $ schema/Op :paste
                   space-x 0
                   comp-named (>> states :named) (:memory store) (app.updater/focused-value store) on-op
@@ -133,6 +158,9 @@
                     :style $ {} (:cursor |pointer) (:font-family ui/font-fancy)
                     :inner-text |Object
                     :on-click $ fn (e d!)
+                      hint-fn $ Fn respo.schema/RespoEvent
+                        Fn schema/Op $ -> Unit
+                        -> Unit
                       d! $ schema/Op :focus path
                   keyed->
                     {} $ :style $ {} (:margin-left |8px)
@@ -171,6 +199,9 @@
                 span $ {}
                   :style $ {} (:cursor |pointer) (:font-family ui/font-fancy)
                   :on-click $ fn (e d!)
+                    hint-fn $ Fn respo.schema/RespoEvent
+                      Fn schema/Op $ -> Unit
+                      -> Unit
                     d! $ schema/Op :focus path
                   :inner-text |Array
                 space-x 8
@@ -195,24 +226,36 @@
                   {} (:border-radius |8px)
                     :background-color $ hsl 0 0 97
                   {}
-              span $ schema/assoc-wire-field
-                {}
-                  :style $ {} $ :font-family ui/font-fancy
-                  :on-click $ fn (e d!)
-                    d! $ schema/Op :focus path
-                , :inner-text $ .map (get rule |type) schema/to-json
+              span $ {}
+                :style $ {} $ :font-family ui/font-fancy
+                :on-click $ fn (e d!)
+                  hint-fn $ Fn respo.schema/RespoEvent
+                    Fn schema/Op $ -> Unit
+                    -> Unit
+                  d! $ schema/Op :focus path
+                :inner-text $ match (get rule |type)
+                  (:some t)
+                    .unwrap-or (schema/json->text t) |
+                  (:none) |
               match (get rule |mock)
                 (:some mock)
-                  Some $ span $ schema/assoc-wire-field
-                    {} $ :style $ {} (:margin-left |8px) (:font-size |10px) (:font-family ui/font-code)
+                  Some $ span $ {}
+                    :style $ {} (:margin-left |8px) (:font-size |10px) (:font-family ui/font-code)
                       :color $ hsl 200 40 70
-                    , :inner-text
-                      get (schema/to-json mock) |mock
+                    :inner-text $ match mock
+                      (Map m)
+                        match (get m |mock)
+                          (:some mv)
+                            .unwrap-or (schema/json->text mv) |
+                          (:none) |
+                      _ |
                 (:none) None
               match (get rule |description)
                 (:some desc)
                   Some $ <>
-                    decode-map-as (schema/to-json desc) 'String
+                    match desc
+                      (String s) s
+                      _ $ raise "|Expected string description"
                     {} (:margin-left |8px) (:font-size |12px)
                       :color $ hsl 0 0 80
                 (:none) None
@@ -221,7 +264,7 @@
         'comp-named $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-named (states memory focus-data on-op)
             let
-                states $ decode-map-as states $ Map Dynamic Dynamic
+                states $ decode-map-as states $ Map app.schema/CursorKey app.schema/StateValue
                 name-plugin $ use-prompt-with (>> states :name)
                   {} $ :text "|Name this item"
                   , prompt-state-op
@@ -247,11 +290,17 @@
                             :style $ {} (:cursor |pointer) (:color |blue)
                             :inner-text k
                             :on-click $ fn (e d!)
+                              hint-fn $ Fn respo.schema/RespoEvent
+                                Fn schema/Op $ -> Unit
+                                -> Unit
                               d! $ schema/Op :paste-with item
                           space-x 8
                           span $ {}
                             :style $ {} (:cursor |pointer) (:color |red)
                             :on-click $ fn (e d!)
+                              hint-fn $ Fn respo.schema/RespoEvent
+                                Fn schema/Op $ -> Unit
+                                -> Unit
                               d! $ schema/Op :remove-item k
                             :inner-text "|✕"
                 .render name-plugin
@@ -269,7 +318,7 @@
               decode-map-as cursor $ List app.schema/CursorKey
               decode-map-as payload $ Map app.schema/CursorKey app.schema/WidgetField
           :examples $ []
-          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> schema/Op) (:open :decode)
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map respo.schema/CoordKey respo-alerts.schema/StateValue) (-> schema/Op) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |accepts-prompt-state)
             :code $ quote $ do
               assert=
@@ -369,11 +418,11 @@
                 match
                   browser/storage-get $ .unwrap $ get config/site :storage-key
                   (:some raw)
-                    dispatch! $ schema/Op :hydrate-storage $ schema/decode-store (parse-cirru-edn raw)
+                    dispatch! $ schema/Op :hydrate-storage $ schema/parse-edn-store raw
                   (:none) &unit
                 reset! *storage-ready? true
               fn (message) (reset! *storage-ready? false)
-                hud! |error $ str "|Restore failed; automatic saving is paused to protect saved data. " message
+                show-hud! |error $ str "|Restore failed; automatic saving is paused to protect saved data. " message
             println "|App started."
             , &unit
           :examples $ []
@@ -392,20 +441,22 @@
             when @*storage-ready? $ try
               browser/storage-set!
                 .unwrap $ get config/site :storage-key
-                format-cirru-edn $ schema/serialize-store $ :store @*reel
+                edn:format $ schema/serialize-store-edn $ :store @*reel
               fn (message)
-                hud! |error $ str "|Could not save locally: " message
+                show-hud! |error $ str "|Could not save locally: " message
             , &unit
           :examples $ []
-          :schema $ quote $ Fn (-> Unit) (:features :state)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
               do (remove-watch! *reel :changes) (clear-cache!)
                 add-watch! *reel :changes $ fn (reel prev) (render-app!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
-                hud! |ok~ |Ok
-              hud! |error build-errors
+                show-hud! |ok~ |Ok
+              let
+                  f $ js-cast hud! $ Fn String (JsNullish JsObject) (-> Unit)
+                f |error build-errors
             println |Reloaded
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -420,6 +471,14 @@
                 dispatch! $ schema/normalize-op raw
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :state)
+        'show-hud! $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn show-hud! (kind message)
+            let
+                f $ js-cast hud! $ Fn String String (-> Unit)
+              f kind message
+            , &unit
+          :examples $ []
+          :schema $ quote $ Fn String String (-> Unit) (:features :io :js-ffi)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.main
           :require
@@ -450,7 +509,11 @@
           :examples $ []
           :schema $ quote UnionDef
         'LegacyValue $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defenum LegacyValue (:raw Dynamic)
+          :code $ quote $ defenum LegacyValue (:nil) (:bool Bool) (:number Number) (:string String) (:tag Tag) (:symbol Symbol)
+            :list $ List LegacyValue
+            :set $ Set LegacyValue
+            :map $ Map LegacyValue LegacyValue
+            :tuple Tag $ List LegacyValue
           :examples $ []
           :schema $ quote EnumDef
         'Op $ %{} 'CodeEntry (:doc |)
@@ -474,16 +537,20 @@
           :code $ quote $ defunion ResolvedOp Op reel.typed/Control
           :examples $ []
           :schema $ quote UnionDef
+        'StateValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion StateValue Bool Number String Tag (List StateValue) (Map app.schema/CursorKey StateValue)
+          :examples $ []
+          :schema $ quote UnionDef
         'Store $ %{} 'CodeEntry
           :doc "|Root application state. Swagger values and heterogeneous Respo state remain honest open boundaries; extra preserves unknown legacy root fields."
           :code $ quote $ defstruct Store
-            :states $ Map app.schema/CursorKey Dynamic
+            :states $ Map app.schema/CursorKey app.schema/StateValue
             :api-data $ Option $ Map String JsonValue
             :version-0 $ Option $ Map String JsonValue
             :focus $ List String
             :clipboard $ Option JsonValue
             :memory $ Map String $ Option JsonValue
-            :extra $ Map Tag Dynamic
+            :extra $ Map Tag app.schema/LegacyValue
           :examples $ []
           :schema $ quote StructDef
           :tests $ []
@@ -514,8 +581,7 @@
                   checked $ decode-store $ assoc (serialize-store store) :api-data
                     {} (|type |object)
                       |x-extension $ [] 1 false nil
-                  archived $ parse-cirru-edn $ format-cirru-edn (serialize-store checked)
-                  restored $ decode-store archived
+                  restored $ parse-edn-store $ format-cirru-edn (serialize-store checked)
                 assert= (serialize-store checked) (serialize-store restored)
               :tags $ #{} :unit
             %{} 'TestEntry (:name |rejects-boolean-state-key)
@@ -546,6 +612,29 @@
           :schema $ quote $ Fn (Map K Dynamic) K (Option T)
             -> $ Map K Dynamic
             :generics K T
+            :open :reflect
+        'core-json->json $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn core-json->json (v)
+            match v
+              (:null) (JsonNull :null)
+              (:bool b) b
+              (:number n) n
+              (:string s) s
+              (:array xs) (map xs core-json->json)
+              (:object m)
+                filter-map-kv m $ fn (k item)
+                  MapEntryDecision :keep k $ core-json->json item
+          :examples $ []
+          :schema $ quote $ Fn calcit.core/JsonValue (-> JsonValue)
+        'cursor-key->edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn cursor-key->edn (k)
+            match k
+              (Tag t)
+                EdnValue :tag $ .to-string t
+              (String s) (EdnValue :string s)
+              (Number n) (EdnValue :number n)
+          :examples $ []
+          :schema $ quote $ Fn CursorKey (-> EdnValue)
         'decode-store $ %{} 'CodeEntry
           :doc "|Validate the existing flat Map archive and construct the current Store. Persistence retains the legacy Map format."
           :code $ quote $ defn decode-store (raw)
@@ -554,7 +643,7 @@
               Store :states
                 decode-map-as
                   .unwrap-or (get fields :states) ({})
-                  Map app.schema/CursorKey Dynamic
+                  Map app.schema/CursorKey app.schema/StateValue
                 , :api-data
                   optional-schema $ get fields :api-data
                   , :version-0
@@ -575,15 +664,18 @@
                               Map String Dynamic
                             fn (name item)
                               MapEntryDecision :keep name $ if (nil? item) None $ Some (from-json item)
-                          , :extra $ dissoc
+                          , :extra $ filter-map-kv
                             dissoc
                               dissoc
                                 dissoc
-                                  dissoc (dissoc fields :states) :api-data
-                                  , :version-0
-                                , :focus
-                              , :clipboard
-                            , :memory
+                                  dissoc
+                                    dissoc (dissoc fields :states) :api-data
+                                    , :version-0
+                                  , :focus
+                                , :clipboard
+                              , :memory
+                            fn (k v)
+                              MapEntryDecision :keep k $ raw->legacy v
           :examples $ []
           :schema $ quote $ Fn V (-> Store) (:generics V) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |preserves-non-json-extensions)
@@ -594,6 +686,186 @@
                     :: :legacy nil
                 raw $ assoc (serialize-store store) :api-data source
               assert= raw $ serialize-store $ decode-store raw
+        'decode-store-edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-store-edn (raw)
+            match raw
+              (:map m)
+                let
+                    states $ match
+                      get m $ EdnValue :tag |states
+                      (:some v)
+                        match v
+                          (:map sm)
+                            foldl (&map:to-list sm) ({})
+                              fn (acc pair)
+                                assoc acc
+                                  edn->cursor-key $ &list:nth pair 0
+                                  edn->state $ &list:nth pair 1
+                          _ $ raise "|Expected map for :states"
+                      (:none) ({})
+                    opt-schema $ fn (key-name)
+                      hint-fn $ Fn String $ ->
+                        Option $ Map String JsonValue
+                      match
+                        get m $ EdnValue :tag key-name
+                        (:some v)
+                          match v
+                            (:nil) None
+                            _ $ Some $ edn->string-map v
+                        (:none) None
+                    focus $ match
+                      get m $ EdnValue :tag |focus
+                      (:some v)
+                        match v
+                          (:list xs)
+                            map xs $ fn (item)
+                              match item
+                                (:string s) s
+                                _ $ raise "|expected string in :focus"
+                          _ $ raise "|Expected list for :focus"
+                      (:none) ([])
+                    clipboard $ match
+                      get m $ EdnValue :tag |clipboard
+                      (:some v)
+                        match v
+                          (:nil) None
+                          _ $ Some $ edn->json v
+                      (:none) None
+                    memory $ match
+                      get m $ EdnValue :tag |memory
+                      (:some v)
+                        match v
+                          (:map mm)
+                            foldl (&map:to-list mm) ({})
+                              fn (acc pair)
+                                match (&list:nth pair 0)
+                                  (:string k)
+                                    assoc acc k $ match (&list:nth pair 1)
+                                      (:nil) None
+                                      _ $ Some $ edn->json (&list:nth pair 1)
+                                  _ $ raise "|Expected string key in :memory"
+                          _ $ raise "|Expected map for :memory"
+                      (:none) ({})
+                    known $ #{} |states |api-data |version-0 |focus |clipboard |memory
+                    extra $ foldl (&map:to-list m) ({})
+                      fn (acc pair)
+                        match (&list:nth pair 0)
+                          (:tag k)
+                            if (includes? known k) acc $ assoc acc (to-tag k)
+                              edn->legacy $ &list:nth pair 1
+                          _ $ raise "|Expected tag key in store"
+                  Store :states states :api-data (opt-schema |api-data) :version-0 (opt-schema |version-0) :focus focus :clipboard clipboard :memory memory :extra extra
+              _ $ raise "|Expected map for Store"
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> Store)
+        'edn->cursor-key $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn edn->cursor-key (v)
+            match v
+              (:tag s) (to-tag s)
+              (:string s) s
+              (:number n) n
+              _ $ raise "|Expected CursorKey in :states"
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> CursorKey)
+        'edn->json $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn edn->json (v)
+            match v
+              (:nil) (JsonNull :null)
+              (:bool b) b
+              (:number n) n
+              (:string s) s
+              (:list xs) (map xs edn->json)
+              (:map m)
+                let
+                    all-strings? $ every? (&map:to-list m)
+                      fn (pair)
+                        match (&list:nth pair 0)
+                          (:string _) true
+                          _ false
+                  if all-strings?
+                    foldl (&map:to-list m) ({})
+                      fn (acc pair)
+                        match (&list:nth pair 0)
+                          (:string k)
+                            assoc acc k $ edn->json $ &list:nth pair 1
+                          _ acc
+                    edn->legacy v
+              _ $ edn->legacy v
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> JsonValue)
+        'edn->legacy $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn edn->legacy (v)
+            match v
+              (:nil) (LegacyValue :nil)
+              (:bool b) (LegacyValue :bool b)
+              (:number n) (LegacyValue :number n)
+              (:string s) (LegacyValue :string s)
+              (:tag t)
+                LegacyValue :tag $ to-tag t
+              (:symbol sym)
+                LegacyValue :symbol $ turn-symbol sym
+              (:list xs)
+                LegacyValue :list $ map xs edn->legacy
+              (:set xs)
+                LegacyValue :set $ map xs edn->legacy
+              (:map m)
+                LegacyValue :map $ foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    assoc acc
+                      edn->legacy $ &list:nth pair 0
+                      edn->legacy $ &list:nth pair 1
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> LegacyValue)
+        'edn->raw $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn edn->raw (v)
+            match v
+              (:nil) nil
+              (:bool b) b
+              (:number n) n
+              (:string s) s
+              (:tag t) (to-tag t)
+              (:symbol sym) (turn-symbol sym)
+              (:list xs) (map xs edn->raw)
+              (:set xs) (map xs edn->raw)
+              (:map m)
+                foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    assoc acc
+                      edn->raw $ &list:nth pair 0
+                      edn->raw $ &list:nth pair 1
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> Dynamic) (:open :reflect)
+        'edn->state $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn edn->state (v)
+            match v
+              (:bool b) b
+              (:number n) n
+              (:string s) s
+              (:tag t) (to-tag t)
+              (:list xs) (map xs edn->state)
+              (:map m)
+                foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    assoc acc
+                      edn->cursor-key $ &list:nth pair 0
+                      edn->state $ &list:nth pair 1
+              _ $ raise "|Unsupported state value in archive"
+          :examples $ []
+          :schema $ quote $ Fn EdnValue (-> StateValue)
+        'edn->string-map $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn edn->string-map (v)
+            match v
+              (:map m)
+                foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    match (&list:nth pair 0)
+                      (:string k)
+                        assoc acc k $ edn->json $ &list:nth pair 1
+                      _ $ raise "|Expected string key in schema map"
+              _ $ raise "|Expected map for schema"
+          :examples $ []
+          :schema $ quote $ Fn EdnValue
+            -> $ Map String JsonValue
         'from-json $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn from-json (raw)
             cond
@@ -606,18 +878,125 @@
                   (:ok fields)
                     filter-map-kv fields $ fn (key value)
                       MapEntryDecision :keep key $ from-json value
-                  (:err _) (LegacyValue :raw raw)
+                  (:err _) (raw->legacy raw)
               (bool? raw) raw
               (number? raw) raw
               (string? raw) raw
-              true $ LegacyValue :raw raw
+              true $ raw->legacy raw
           :examples $ []
           :schema $ quote $ Fn Input (-> JsonValue) (:generics Input) (:open :decode)
         'has-json-value? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn has-json-value? (value)
-            non-nil? $ to-json value
+            match value
+              (JsonNull _) false
+              (LegacyValue l)
+                match l
+                  (:nil) false
+                  _ true
+              _ true
           :examples $ []
-          :schema $ quote $ Fn JsonValue (-> Bool) (:open :reflect)
+          :schema $ quote $ Fn JsonValue (-> Bool)
+        'json->core-json $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn json->core-json (v)
+            match v
+              (JsonNull _) (calcit.core/JsonValue :null)
+              (LegacyValue _) (calcit.core/JsonValue :null)
+              (Bool b) (calcit.core/JsonValue :bool b)
+              (Number n) (calcit.core/JsonValue :number n)
+              (String s) (calcit.core/JsonValue :string s)
+              (List xs)
+                calcit.core/JsonValue :array $ map xs json->core-json
+              (Map m)
+                calcit.core/JsonValue :object $ filter-map-kv m $ fn (k item)
+                  MapEntryDecision :keep k $ json->core-json item
+          :examples $ []
+          :schema $ quote $ Fn JsonValue (-> calcit.core/JsonValue)
+        'json->edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn json->edn (v)
+            match v
+              (JsonNull _) (EdnValue :nil)
+              (LegacyValue l) (legacy->edn l)
+              (Bool b) (EdnValue :bool b)
+              (Number n) (EdnValue :number n)
+              (String s) (EdnValue :string s)
+              (List xs)
+                EdnValue :list $ map xs json->edn
+              (Map m)
+                EdnValue :map $ foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    assoc acc
+                      EdnValue :string $ &list:nth pair 0
+                      json->edn $ &list:nth pair 1
+          :examples $ []
+          :schema $ quote $ Fn JsonValue (-> EdnValue)
+        'json->text $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn json->text (value)
+            match value
+              (String s) (Some s)
+              (Number n)
+                Some $ str n
+              (Bool b)
+                Some $ str b
+              _ None
+          :examples $ []
+          :schema $ quote $ Fn JsonValue
+            -> $ Option String
+        'legacy->edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn legacy->edn (v)
+            match v
+              (:nil) (EdnValue :nil)
+              (:bool b) (EdnValue :bool b)
+              (:number n) (EdnValue :number n)
+              (:string s) (EdnValue :string s)
+              (:tag t)
+                EdnValue :tag $ .to-string t
+              (:symbol sym)
+                EdnValue :symbol $ .to-string sym
+              (:list xs)
+                EdnValue :list $ map xs legacy->edn
+              (:set xs)
+                EdnValue :set $ map xs legacy->edn
+              (:map m)
+                EdnValue :map $ foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    assoc acc
+                      legacy->edn $ &list:nth pair 0
+                      legacy->edn $ &list:nth pair 1
+              (:tuple tag params)
+                EdnValue :list $ prepend (map params legacy->edn)
+                  EdnValue :tag $ .to-string tag
+          :examples $ []
+          :schema $ quote $ Fn LegacyValue (-> EdnValue)
+        'legacy->raw $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn legacy->raw (v)
+            match v
+              (:nil) nil
+              (:bool b) b
+              (:number n) n
+              (:string s) s
+              (:tag t) t
+              (:symbol sym) sym
+              (:list xs) (map xs legacy->raw)
+              (:set xs) (map xs legacy->raw)
+              (:map m)
+                foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    assoc acc
+                      legacy->raw $ &list:nth pair 0
+                      legacy->raw $ &list:nth pair 1
+              (:tuple tag params)
+                let
+                    raw-params $ map params legacy->raw
+                  if (empty? raw-params) (:: tag)
+                    if
+                      = 1 $ count raw-params
+                      :: tag $ &list:nth raw-params 0
+                      if
+                        = 2 $ count raw-params
+                        :: tag (&list:nth raw-params 0) (&list:nth raw-params 1)
+                        raise "|Unsupported tuple arity in LegacyValue"
+          :examples $ []
+          :schema $ quote $ Fn LegacyValue (-> Dynamic) (:open :reflect)
         'normalize-op $ %{} 'CodeEntry
           :doc "|Accept application Op values and adapt legacy widget state events."
           :code $ quote $ defn normalize-op (op)
@@ -673,6 +1052,55 @@
             -> $ Option $ Map String JsonValue
             :generics T
             :open :decode
+        'parse-edn-store $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn parse-edn-store (raw-text)
+            match (edn:parse raw-text)
+              (:ok edn-val) (decode-store-edn edn-val)
+              (:err msg) (raise msg)
+          :examples $ []
+          :schema $ quote $ Fn String (-> Store)
+        'parse-json-schema $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn parse-json-schema (text)
+            match (json:parse text)
+              (:ok v)
+                match v
+                  (:object m)
+                    filter-map-kv m $ fn (k item)
+                      MapEntryDecision :keep k $ core-json->json item
+                  _ $ raise "|Expected JSON object for schema"
+              (:err msg) (raise msg)
+          :examples $ []
+          :schema $ quote $ Fn String
+            -> $ Map String JsonValue
+        'raw->legacy $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn raw->legacy (raw)
+            cond
+                nil? raw
+                LegacyValue :nil
+              (bool? raw) (LegacyValue :bool raw)
+              (number? raw) (LegacyValue :number raw)
+              (string? raw) (LegacyValue :string raw)
+              (tag? raw) (LegacyValue :tag raw)
+              (symbol? raw) (LegacyValue :symbol raw)
+              (list? raw)
+                LegacyValue :list $ map raw raw->legacy
+              (set? raw)
+                LegacyValue :set $ map raw raw->legacy
+              (map? raw)
+                LegacyValue :map $ foldl (&map:to-list raw) ({})
+                  fn (acc pair)
+                    assoc acc
+                      raw->legacy $ &list:nth pair 0
+                      raw->legacy $ &list:nth pair 1
+              (enum? raw)
+                LegacyValue :tuple
+                  decode-map-as (&enum:nth raw 0) Tag
+                  map
+                    decode-map-as (&enum:params raw) (List Dynamic)
+                    , raw->legacy
+              true $ raise $ str "|Unsupported legacy value: " raw
+          :examples $ []
+          :schema $ quote $ Fn Input (-> LegacyValue) (:generics Input) (:open :decode)
         'read-tree $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-tree (value path)
             match (destruct-list path)
@@ -683,15 +1111,7 @@
                     match (get fields key)
                       (:some child) (read-tree child tail)
                       (:none) None
-                  (JsonNull _) None
-                  _ $ match
-                    get-in (to-json value) path
-                    (:ok child)
-                      Some $ from-json child
-                    (:err error)
-                      match error
-                        (:missing) None
-                        (:shape message) (raise message)
+                  _ None
           :examples $ []
           :schema $ quote $ Fn JsonValue (List String)
             -> $ Option JsonValue
@@ -712,7 +1132,10 @@
             app.schema/assoc-wire-field
               app.schema/assoc-wire-field
                 app.schema/assoc-wire-field
-                  .merge (:extra value)
+                  .merge
+                    filter-map-kv (:extra value)
+                      fn (k v)
+                        MapEntryDecision :keep k $ legacy->raw v
                     {}
                       :states $ :states value
                       :focus $ :focus value
@@ -728,6 +1151,81 @@
           :examples $ []
           :schema $ quote $ Fn Store
             -> $ Map Tag Dynamic
+            :open :reflect
+        'serialize-store-edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn serialize-store-edn (value)
+            let
+                base $ foldl
+                  &map:to-list $ :extra value
+                  {}
+                  fn (acc pair)
+                    assoc acc
+                      EdnValue :tag $ .to-string $ &list:nth pair 0
+                      legacy->edn $ &list:nth pair 1
+                states-edn $ EdnValue :map $ foldl
+                  &map:to-list $ :states value
+                  {}
+                  fn (acc pair)
+                    assoc acc
+                      cursor-key->edn $ &list:nth pair 0
+                      state->edn $ &list:nth pair 1
+                focus-edn $ EdnValue :list $ map (:focus value)
+                  fn (s) (EdnValue :string s)
+                memory-edn $ EdnValue :map $ foldl
+                  &map:to-list $ :memory value
+                  {}
+                  fn (acc pair)
+                    assoc acc
+                      EdnValue :string $ &list:nth pair 0
+                      match (&list:nth pair 1)
+                        (:some d) (json->edn d)
+                        (:none) (EdnValue :nil)
+                opt-schema-edn $ fn (opt)
+                  hint-fn $ Fn
+                    Option $ Map String JsonValue
+                    -> EdnValue
+                  match opt
+                    (:some m) (json->edn m)
+                    (:none) (EdnValue :nil)
+                clip-edn $ match (:clipboard value)
+                  (:some c) (json->edn c)
+                  (:none) (EdnValue :nil)
+              EdnValue :map $ assoc
+                assoc
+                  assoc
+                    assoc
+                      assoc
+                        assoc base (EdnValue :tag |states) states-edn
+                        EdnValue :tag |focus
+                        , focus-edn
+                      EdnValue :tag |memory
+                      , memory-edn
+                    EdnValue :tag |api-data
+                    opt-schema-edn $ :api-data value
+                  EdnValue :tag |version-0
+                  opt-schema-edn $ :version-0 value
+                EdnValue :tag |clipboard
+                , clip-edn
+          :examples $ []
+          :schema $ quote $ Fn Store (-> EdnValue)
+        'state->edn $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn state->edn (v)
+            match v
+              (Bool b) (EdnValue :bool b)
+              (Number n) (EdnValue :number n)
+              (String s) (EdnValue :string s)
+              (Tag t)
+                EdnValue :tag $ .to-string t
+              (List xs)
+                EdnValue :list $ map xs state->edn
+              (Map m)
+                EdnValue :map $ foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    assoc acc
+                      cursor-key->edn $ &list:nth pair 0
+                      state->edn $ &list:nth pair 1
+          :examples $ []
+          :schema $ quote $ Fn StateValue (-> EdnValue)
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             Store :states
@@ -739,10 +1237,7 @@
           :code $ quote $ defn to-json (value)
             match value
               (JsonNull _) nil
-              (LegacyValue legacy)
-                match legacy $
-                  :raw raw
-                  , raw
+              (LegacyValue legacy) (legacy->raw legacy)
               (List items) (map items to-json)
               (Map fields)
                 filter-map-kv fields $ fn (key item)
@@ -762,9 +1257,7 @@
                     let
                         child $ .unwrap-or (get fields key) (JsonNull :null)
                       assoc fields key $ write-tree child tail value
-                  (JsonNull _)
-                    write-tree ({}) path value
-                  _ $ from-json $ assoc-in (to-json tree) path (to-json value)
+                  _ $ write-tree ({}) path value
           :examples $ []
           :schema $ quote $ Fn JsonValue (List String) JsonValue (-> JsonValue)
       :ns $ %{} 'NsEntry (:doc |)
@@ -800,7 +1293,9 @@
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:states cursor data)
-                struct-with store $ :states $ update-state-map (:states store) cursor data
+                struct-with store $ :states $ decode-map-as
+                  respo.cursor/update-state-tree (:states store) cursor data
+                  Map app.schema/CursorKey app.schema/StateValue
               (:api-data data)
                 struct-with store
                   :api-data $ Some data
