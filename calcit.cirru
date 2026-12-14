@@ -538,7 +538,7 @@
           :examples $ []
           :schema $ quote UnionDef
         'StateValue $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defunion StateValue Bool Number String Tag (List StateValue) (Map app.schema/CursorKey StateValue)
+          :code $ quote $ defunion StateValue Bool Number String Tag JsonNull (List StateValue) (Map app.schema/CursorKey StateValue)
           :examples $ []
           :schema $ quote UnionDef
         'Store $ %{} 'CodeEntry
@@ -838,6 +838,7 @@
         'edn->state $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn edn->state (v)
             match v
+              (:nil) (JsonNull :null)
               (:bool b) b
               (:number n) n
               (:string s) s
@@ -900,7 +901,7 @@
           :code $ quote $ defn json->core-json (v)
             match v
               (JsonNull _) (calcit.core/JsonValue :null)
-              (LegacyValue _) (calcit.core/JsonValue :null)
+              (LegacyValue l) (legacy->core-json l)
               (Bool b) (calcit.core/JsonValue :bool b)
               (Number n) (calcit.core/JsonValue :number n)
               (String s) (calcit.core/JsonValue :string s)
@@ -941,6 +942,37 @@
           :examples $ []
           :schema $ quote $ Fn JsonValue
             -> $ Option String
+        'legacy->core-json $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn legacy->core-json (v)
+            match v
+              (:nil) (calcit.core/JsonValue :null)
+              (:bool b) (calcit.core/JsonValue :bool b)
+              (:number n) (calcit.core/JsonValue :number n)
+              (:string s) (calcit.core/JsonValue :string s)
+              (:tag t)
+                calcit.core/JsonValue :string $ .to-string t
+              (:symbol sym)
+                calcit.core/JsonValue :string $ .to-string sym
+              (:list xs)
+                calcit.core/JsonValue :array $ map xs legacy->core-json
+              (:set xs)
+                calcit.core/JsonValue :array $ map (.to-list xs) legacy->core-json
+              (:map m)
+                calcit.core/JsonValue :object $ foldl (&map:to-list m) ({})
+                  fn (acc pair)
+                    let
+                        k $ match (&list:nth pair 0)
+                          (:string s) s
+                          (:tag t) (.to-string t)
+                          (:symbol sym) (.to-string sym)
+                          (:number n) (str n)
+                          _ $ str $ &list:nth pair 0
+                      assoc acc k $ legacy->core-json $ &list:nth pair 1
+              (:tuple tag params)
+                calcit.core/JsonValue :array $ prepend (map params legacy->core-json)
+                  calcit.core/JsonValue :string $ .to-string tag
+          :examples $ []
+          :schema $ quote $ Fn LegacyValue (-> calcit.core/JsonValue)
         'legacy->edn $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn legacy->edn (v)
             match v
@@ -1216,6 +1248,7 @@
               (String s) (EdnValue :string s)
               (Tag t)
                 EdnValue :tag $ .to-string t
+              (JsonNull _) (EdnValue :nil)
               (List xs)
                 EdnValue :list $ map xs state->edn
               (Map m)
@@ -1257,7 +1290,9 @@
                     let
                         child $ .unwrap-or (get fields key) (JsonNull :null)
                       assoc fields key $ write-tree child tail value
-                  _ $ write-tree ({}) path value
+                  (JsonNull _)
+                    write-tree ({}) path value
+                  _ $ raise "|Cannot write child path through non-map value"
           :examples $ []
           :schema $ quote $ Fn JsonValue (List String) JsonValue (-> JsonValue)
       :ns $ %{} 'NsEntry (:doc |)
