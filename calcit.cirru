@@ -1427,15 +1427,23 @@
                 assert= (Some |draft)
                   match
                     get (:states updated) :dialog
-                    (:some (Map m1))
-                      match (get m1 |name)
-                        (:some (Map m2))
-                          match (get m2 :data)
-                            (:some (Map m3))
-                              get m3 :text
-                            _ None
+                    (:some v1)
+                      match v1
+                        (Map m1)
+                          match (get m1 |name)
+                            (:some v2)
+                              match v2
+                                (Map m2)
+                                  match (get m2 :data)
+                                    (:some v3)
+                                      match v3
+                                        (Map m3) (get m3 :text)
+                                        _ None
+                                    (:none) None
+                                _ None
+                            (:none) None
                         _ None
-                    _ None
+                    (:none) None
                 assert= false $ contains? (:states updated) :states
                 assert= (:api-data initial) (:api-data updated)
               :tags $ #{} :unit
