@@ -559,9 +559,10 @@
           :tests $ []
             %{} 'TestEntry (:name |legacy-extra-fields-and-memory)
               :code $ quote $ let
+                  json-null $ to-json $ JsonNull :null
                   raw $ assoc
                     assoc (serialize-store store) :custom $ {} $ :retained true
-                    , :memory $ {} (|empty nil) (|boolean false)
+                    , :memory $ {} (|empty json-null) (|boolean false)
                   checked $ decode-store raw
                 assert= raw $ serialize-store checked
                 assert= None $ :api-data checked
@@ -581,9 +582,10 @@
               :tags $ #{} :unit
             %{} 'TestEntry (:name |saved-map-roundtrip)
               :code $ quote $ let
+                  json-null $ to-json $ JsonNull :null
                   checked $ decode-store $ assoc (serialize-store store) :api-data
                     {} (|type |object)
-                      |x-extension $ [] 1 false nil
+                      |x-extension $ [] 1 false json-null
                   restored $ parse-edn-store $ format-cirru-edn (serialize-store checked)
                 assert= (serialize-store checked) (serialize-store restored)
               :tags $ #{} :unit
@@ -683,10 +685,11 @@
           :schema $ quote $ Fn V (-> Store) (:generics V) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |preserves-non-json-extensions)
             :code $ quote $ let
+                json-null $ to-json $ JsonNull :null
                 source $ {} (|type |object)
                   |extensions $ [] :legacy 'symbol (#{} 1)
                     {} $ :tag-key false
-                    :: :legacy nil
+                    [] :legacy json-null
                 raw $ assoc (serialize-store store) :api-data source
               assert= raw $ serialize-store $ decode-store raw
         'decode-store-edn $ %{} 'CodeEntry (:doc |)
@@ -1363,11 +1366,12 @@
           :tests $ []
             %{} 'TestEntry (:name |focus-edit-copy-reset-and-memory)
               :code $ quote $ let
+                  json-null $ app.schema/to-json $ app.schema/JsonNull :null
                   initial app.schema/store
                   source $ {} (|type |object)
                     |properties $ {} $ |flag
                       {} (|type |string)
-                        |x-extension $ [] false nil
+                        |x-extension $ [] false json-null
                   loaded $ updater initial
                     app.schema/Op :api-data $ app.schema/schema-from-json source
                     , |load 1
@@ -1381,15 +1385,19 @@
                   reset $ updater pasted (app.schema/Op :reset) |reset 7
                   saved $ updater reset (app.schema/Op :save-item |nullable None) |save 8
                   removed $ updater saved (app.schema/Op :remove-item |nullable) |remove 9
-                assert= (Result :ok |array)
-                  get-in
-                    app.schema/to-json $ .unwrap $ :api-data wrapped
-                    [] |properties |flag |type
+                assert= (Some |array)
+                  .map
+                    app.schema/read-tree
+                      .unwrap $ :api-data wrapped
+                      [] |properties |flag |type
+                    , app.schema/to-json
                 assert=
-                  Result :ok $ [] false nil
-                  get-in
-                    app.schema/to-json $ .unwrap $ :api-data wrapped
-                    [] |properties |flag |items |x-extension
+                  Some $ [] false json-null
+                  .map
+                    app.schema/read-tree
+                      .unwrap $ :api-data wrapped
+                      [] |properties |flag |items |x-extension
+                    , app.schema/to-json
                 assert= (:api-data wrapped) (:api-data pasted)
                 assert= (Some source)
                   .map (:api-data reset) app.schema/to-json
@@ -1401,10 +1409,12 @@
                     pasted-false $ updater saved
                       app.schema/Op :paste-with $ Some false
                       , |paste-false 11
-                  assert= (Result :ok false)
-                    get-in
-                      app.schema/to-json $ .unwrap $ :api-data pasted-false
-                      [] |properties |flag
+                  assert= (Some false)
+                    .map
+                      app.schema/read-tree
+                        .unwrap $ :api-data pasted-false
+                        [] |properties |flag
+                      , app.schema/to-json
                 assert= initial $ updater initial (app.schema/Op :paste) |empty 10
               :tags $ #{} :unit
             %{} 'TestEntry (:name |state-update-does-not-nest-store)
@@ -1414,15 +1424,25 @@
                     app.schema/Op :states ([] :dialog |name)
                       {} $ :text |draft
                     , |state 1
-                assert= (Result :ok |draft)
-                  get-in (:states updated) ([] :dialog |name :data :text)
+                assert= (Some |draft)
+                  match
+                    get (:states updated) :dialog
+                    (:some m1)
+                      match (get m1 |name)
+                        (:some m2)
+                          match (get m2 :data)
+                            (:some m3) (get m3 :text)
+                            (:none) None
+                        (:none) None
+                    (:none) None
                 assert= false $ contains? (:states updated) :states
                 assert= (:api-data initial) (:api-data updated)
               :tags $ #{} :unit
             %{} 'TestEntry (:name |copy-null-retains-empty-clipboard)
               :code $ quote $ let
+                  json-null $ app.schema/to-json $ app.schema/JsonNull :null
                   loaded $ updater app.schema/store
-                    app.schema/Op :api-data $ app.schema/schema-from-json $ {} (|type |object) (|nullable nil)
+                    app.schema/Op :api-data $ app.schema/schema-from-json $ {} (|type |object) (|nullable json-null)
                     , |load 1
                   focused $ updater loaded
                     app.schema/Op :focus $ [] |nullable
@@ -1433,7 +1453,8 @@
               :tags $ #{} :unit
             %{} 'TestEntry (:name |edits-under-null-and-preserves-archive)
               :code $ quote $ let
-                  raw $ {} (|nullable nil) (|flag false)
+                  json-null $ app.schema/to-json $ app.schema/JsonNull :null
+                  raw $ {} (|nullable json-null) (|flag false)
                   loaded $ updater app.schema/store
                     app.schema/Op :api-data $ app.schema/schema-from-json raw
                     , |load 1
