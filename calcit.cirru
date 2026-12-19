@@ -38,39 +38,39 @@
                   div ({})
                     button $ {} (:style ui/button) (:inner-text |Load)
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn *dispatch-op $ -> Unit
                           -> Unit
                         ; println $ :content state
                         .show prompt-plugin d! $ fn (text)
-                          hint-fn $ Fn String $ -> Unit
+                          fn-type $ Fn String $ -> Unit
                           on-op $ schema/Op :api-data $ schema/parse-json-schema text
                         , &unit
                     space-x 8
                     button $ {} (:style ui/button) (:inner-text |Reset)
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op $ -> Unit
                           -> Unit
                         d! $ schema/Op :reset
                     space-x 24
                     button $ {} (:style ui/button) (:inner-text |Array)
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op $ -> Unit
                           -> Unit
                         d! $ schema/Op :wrap-array
                     space-x 8
                     button $ {} (:style ui/button) (:inner-text |Object)
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op $ -> Unit
                           -> Unit
                         d! $ schema/Op :wrap-object
                     space-x 8
                     button $ {} (:style ui/button) (:inner-text "|Set bool")
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op $ -> Unit
                           -> Unit
                         d! $ schema/Op :set-bool
@@ -78,7 +78,7 @@
                   div ({})
                     button $ {} (:style ui/button) (:inner-text "|Copy Text")
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op $ -> Unit
                           -> Unit
                           :features :io :js-ffi
@@ -95,7 +95,7 @@
                   div ({})
                     button $ {} (:style ui/button) (:inner-text "|Copy Tree")
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op $ -> Unit
                           -> Unit
                         d! $ schema/Op :copy
@@ -118,7 +118,7 @@
                     space-x 4
                     button $ {} (:style ui/button) (:inner-text "|Paste Tree")
                       :on-click $ fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn schema/Op $ -> Unit
                           -> Unit
                         d! $ schema/Op :paste
@@ -158,7 +158,7 @@
                     :style $ {} (:cursor |pointer) (:font-family ui/font-fancy)
                     :inner-text |Object
                     :on-click $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn schema/Op $ -> Unit
                         -> Unit
                       d! $ schema/Op :focus path
@@ -199,7 +199,7 @@
                 span $ {}
                   :style $ {} (:cursor |pointer) (:font-family ui/font-fancy)
                   :on-click $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn schema/Op $ -> Unit
                       -> Unit
                     d! $ schema/Op :focus path
@@ -229,7 +229,7 @@
               span $ {}
                 :style $ {} $ :font-family ui/font-fancy
                 :on-click $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
                     -> Unit
                   d! $ schema/Op :focus path
@@ -272,11 +272,11 @@
                 div ({})
                   button $ {} (:style ui/button) (:inner-text |Save)
                     :on-click $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn *dispatch-op $ -> Unit
                         -> Unit
                       .show name-plugin d! $ fn (text)
-                        hint-fn $ Fn String $ -> Unit
+                        fn-type $ Fn String $ -> Unit
                         on-op $ schema/Op :save-item text focus-data
                       , &unit
                 keyed-> ({})
@@ -290,7 +290,7 @@
                             :style $ {} (:cursor |pointer) (:color |blue)
                             :inner-text k
                             :on-click $ fn (e d!)
-                              hint-fn $ Fn respo.schema/RespoEvent
+                              fn-type $ Fn respo.schema/RespoEvent
                                 Fn schema/Op $ -> Unit
                                 -> Unit
                               d! $ schema/Op :paste-with item
@@ -298,7 +298,7 @@
                           span $ {}
                             :style $ {} (:cursor |pointer) (:color |red)
                             :on-click $ fn (e d!)
-                              hint-fn $ Fn respo.schema/RespoEvent
+                              fn-type $ Fn respo.schema/RespoEvent
                                 Fn schema/Op $ -> Unit
                                 -> Unit
                               d! $ schema/Op :remove-item k
@@ -401,28 +401,30 @@
               (reel.typed/Control control) (typed/apply-control updater @*reel control)
               (app.schema/Op action)
                 typed/record-op updater @*reel action (generate-id!) (host/now-ms)
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
             when config/dev? $ calcit.js/load-console-formatter!
             render-app!
-            add-watch! *reel :changes $ fn (reel prev) (render-app!)
             when config/dev? $ listen-devtools! |k on-control!
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
             browser/set-interval! persist-storage! 60000
-            try
-              do
+            match
+              try-js $ do
                 match
                   browser/storage-get $ .unwrap $ get config/site :storage-key
                   (:some raw)
                     dispatch! $ schema/Op :hydrate-storage $ schema/parse-edn-store raw
                   (:none) &unit
                 reset! *storage-ready? true
-              fn (message) (reset! *storage-ready? false)
-                show-hud! |error $ str "|Restore failed; automatic saving is paused to protect saved data. " message
+              (:ok _) &unit
+              (:err message)
+                do (reset! *storage-ready? false)
+                  show-hud! |error $ str "|Restore failed; automatic saving is paused to protect saved data. " message
             println "|App started."
             , &unit
           :examples $ []
@@ -435,14 +437,15 @@
         'on-control! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-control! (control) (dispatch! control)
           :examples $ []
-          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :js-ffi :state)
         'persist-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn persist-storage! ()
-            when @*storage-ready? $ try
-              browser/storage-set!
+            when @*storage-ready? $ match
+              try-js $ browser/storage-set!
                 .unwrap $ get config/site :storage-key
                 edn:format $ schema/serialize-store-edn $ :store @*reel
-              fn (message)
+              (:ok _) &unit
+              (:err message)
                 show-hud! |error $ str "|Could not save locally: " message
             , &unit
           :examples $ []
@@ -450,9 +453,9 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev) (render-app!)
+              do (clear-cache!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
+                render-app!
                 show-hud! |ok~ |Ok
               let
                   f $ js-cast hud! $ Fn String (JsNullish JsObject) (-> Unit)
@@ -464,13 +467,13 @@
           :code $ quote $ defn render-app! ()
             render-with! mount-target
               fn () $ comp-container @*reel on-control! $ fn (op)
-                hint-fn $ Fn schema/Op $ -> Unit
+                fn-type $ Fn schema/Op $ -> Unit
                 dispatch! op
               fn (raw)
-                hint-fn $ Fn *dispatch-op $ -> Unit
+                fn-type $ Fn *dispatch-op $ -> Unit
                 dispatch! $ schema/normalize-op raw
           :examples $ []
-          :schema $ quote $ Fn (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'show-hud! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn show-hud! (kind message)
             let
@@ -556,9 +559,10 @@
           :tests $ []
             %{} 'TestEntry (:name |legacy-extra-fields-and-memory)
               :code $ quote $ let
+                  json-null $ to-json $ JsonNull :null
                   raw $ assoc
                     assoc (serialize-store store) :custom $ {} $ :retained true
-                    , :memory $ {} (|empty nil) (|boolean false)
+                    , :memory $ {} (|empty json-null) (|boolean false)
                   checked $ decode-store raw
                 assert= raw $ serialize-store checked
                 assert= None $ :api-data checked
@@ -573,14 +577,15 @@
                     decode-store $ assoc (serialize-store store) :focus $ [] 7
                     , false
                   fn (message)
-                    hint-fn $ Fn String $ -> Bool
+                    fn-type $ Fn String $ -> Bool
                     includes? message "|expected string"
               :tags $ #{} :unit
             %{} 'TestEntry (:name |saved-map-roundtrip)
               :code $ quote $ let
+                  json-null $ to-json $ JsonNull :null
                   checked $ decode-store $ assoc (serialize-store store) :api-data
                     {} (|type |object)
-                      |x-extension $ [] 1 false nil
+                      |x-extension $ [] 1 false json-null
                   restored $ parse-edn-store $ format-cirru-edn (serialize-store checked)
                 assert= (serialize-store checked) (serialize-store restored)
               :tags $ #{} :unit
@@ -591,7 +596,7 @@
                     decode-store $ assoc (serialize-store store) :states $ {} (true false)
                     , false
                   fn (message)
-                    hint-fn $ Fn String $ -> Bool
+                    fn-type $ Fn String $ -> Bool
                     includes? message |CursorKey
               :tags $ #{} :unit
         'WidgetField $ %{} 'CodeEntry (:doc |)
@@ -680,10 +685,11 @@
           :schema $ quote $ Fn V (-> Store) (:generics V) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |preserves-non-json-extensions)
             :code $ quote $ let
+                json-null $ to-json $ JsonNull :null
                 source $ {} (|type |object)
                   |extensions $ [] :legacy 'symbol (#{} 1)
                     {} $ :tag-key false
-                    :: :legacy nil
+                    [] :legacy json-null
                 raw $ assoc (serialize-store store) :api-data source
               assert= raw $ serialize-store $ decode-store raw
         'decode-store-edn $ %{} 'CodeEntry (:doc |)
@@ -704,7 +710,7 @@
                           _ $ raise "|Expected map for :states"
                       (:none) ({})
                     opt-schema $ fn (key-name)
-                      hint-fn $ Fn String $ ->
+                      fn-type $ Fn String $ ->
                         Option $ Map String JsonValue
                       match
                         get m $ EdnValue :tag key-name
@@ -960,6 +966,8 @@
               (:map m)
                 calcit.core/JsonValue :object $ foldl (&map:to-list m) ({})
                   fn (acc pair)
+                    fn-type $ Fn (Map String calcit.core/JsonValue) (Tuple LegacyValue LegacyValue)
+                      -> $ Map String calcit.core/JsonValue
                     let
                         k $ match (&list:nth pair 0)
                           (:string s) s
@@ -1017,16 +1025,7 @@
                       legacy->raw $ &list:nth pair 0
                       legacy->raw $ &list:nth pair 1
               (:tuple tag params)
-                let
-                    raw-params $ map params legacy->raw
-                  if (empty? raw-params) (:: tag)
-                    if
-                      = 1 $ count raw-params
-                      :: tag $ &list:nth raw-params 0
-                      if
-                        = 2 $ count raw-params
-                        :: tag (&list:nth raw-params 0) (&list:nth raw-params 1)
-                        raise "|Unsupported tuple arity in LegacyValue"
+                prepend (map params legacy->raw) tag
           :examples $ []
           :schema $ quote $ Fn LegacyValue (-> Dynamic) (:open :reflect)
         'normalize-op $ %{} 'CodeEntry
@@ -1055,7 +1054,7 @@
                   normalize-op $ :: :states ([] true) false
                   , false
                 fn (message)
-                  hint-fn $ Fn String $ -> Bool
+                  fn-type $ Fn String $ -> Bool
                   includes? message |CursorKey
               assert= (Op :reset)
                 normalize-op $ Op :reset
@@ -1064,12 +1063,12 @@
                   normalize-op $ :: :reset
                   , false
                 fn (message)
-                  hint-fn $ Fn String $ -> Bool
+                  fn-type $ Fn String $ -> Bool
                   = message |Unknown-operation
               assert |reject-non-enum $ try
                 do (normalize-op |invalid) false
                 fn (message)
-                  hint-fn $ Fn String $ -> Bool
+                  fn-type $ Fn String $ -> Bool
                   = message |Unknown-operation
             :tags $ #{} :unit
         'optional-schema $ %{} 'CodeEntry
@@ -1213,7 +1212,7 @@
                         (:some d) (json->edn d)
                         (:none) (EdnValue :nil)
                 opt-schema-edn $ fn (opt)
-                  hint-fn $ Fn
+                  fn-type $ Fn
                     Option $ Map String JsonValue
                     -> EdnValue
                   match opt
@@ -1367,11 +1366,12 @@
           :tests $ []
             %{} 'TestEntry (:name |focus-edit-copy-reset-and-memory)
               :code $ quote $ let
+                  json-null $ app.schema/to-json $ app.schema/JsonNull :null
                   initial app.schema/store
                   source $ {} (|type |object)
                     |properties $ {} $ |flag
                       {} (|type |string)
-                        |x-extension $ [] false nil
+                        |x-extension $ [] false json-null
                   loaded $ updater initial
                     app.schema/Op :api-data $ app.schema/schema-from-json source
                     , |load 1
@@ -1385,15 +1385,19 @@
                   reset $ updater pasted (app.schema/Op :reset) |reset 7
                   saved $ updater reset (app.schema/Op :save-item |nullable None) |save 8
                   removed $ updater saved (app.schema/Op :remove-item |nullable) |remove 9
-                assert= (Result :ok |array)
-                  get-in
-                    app.schema/to-json $ .unwrap $ :api-data wrapped
-                    [] |properties |flag |type
+                assert= (Some |array)
+                  .map
+                    app.schema/read-tree
+                      .unwrap $ :api-data wrapped
+                      [] |properties |flag |type
+                    , app.schema/to-json
                 assert=
-                  Result :ok $ [] false nil
-                  get-in
-                    app.schema/to-json $ .unwrap $ :api-data wrapped
-                    [] |properties |flag |items |x-extension
+                  Some $ [] false json-null
+                  .map
+                    app.schema/read-tree
+                      .unwrap $ :api-data wrapped
+                      [] |properties |flag |items |x-extension
+                    , app.schema/to-json
                 assert= (:api-data wrapped) (:api-data pasted)
                 assert= (Some source)
                   .map (:api-data reset) app.schema/to-json
@@ -1405,10 +1409,12 @@
                     pasted-false $ updater saved
                       app.schema/Op :paste-with $ Some false
                       , |paste-false 11
-                  assert= (Result :ok false)
-                    get-in
-                      app.schema/to-json $ .unwrap $ :api-data pasted-false
-                      [] |properties |flag
+                  assert= (Some false)
+                    .map
+                      app.schema/read-tree
+                        .unwrap $ :api-data pasted-false
+                        [] |properties |flag
+                      , app.schema/to-json
                 assert= initial $ updater initial (app.schema/Op :paste) |empty 10
               :tags $ #{} :unit
             %{} 'TestEntry (:name |state-update-does-not-nest-store)
@@ -1418,15 +1424,34 @@
                     app.schema/Op :states ([] :dialog |name)
                       {} $ :text |draft
                     , |state 1
-                assert= (Result :ok |draft)
-                  get-in (:states updated) ([] :dialog |name :data :text)
+                assert= (Some |draft)
+                  match
+                    get (:states updated) :dialog
+                    (:some v1)
+                      match v1
+                        (Map m1)
+                          match (get m1 |name)
+                            (:some v2)
+                              match v2
+                                (Map m2)
+                                  match (get m2 :data)
+                                    (:some v3)
+                                      match v3
+                                        (Map m3) (get m3 :text)
+                                        _ None
+                                    (:none) None
+                                _ None
+                            (:none) None
+                        _ None
+                    (:none) None
                 assert= false $ contains? (:states updated) :states
                 assert= (:api-data initial) (:api-data updated)
               :tags $ #{} :unit
             %{} 'TestEntry (:name |copy-null-retains-empty-clipboard)
               :code $ quote $ let
+                  json-null $ app.schema/to-json $ app.schema/JsonNull :null
                   loaded $ updater app.schema/store
-                    app.schema/Op :api-data $ app.schema/schema-from-json $ {} (|type |object) (|nullable nil)
+                    app.schema/Op :api-data $ app.schema/schema-from-json $ {} (|type |object) (|nullable json-null)
                     , |load 1
                   focused $ updater loaded
                     app.schema/Op :focus $ [] |nullable
@@ -1437,7 +1462,8 @@
               :tags $ #{} :unit
             %{} 'TestEntry (:name |edits-under-null-and-preserves-archive)
               :code $ quote $ let
-                  raw $ {} (|nullable nil) (|flag false)
+                  json-null $ app.schema/to-json $ app.schema/JsonNull :null
+                  raw $ {} (|nullable json-null) (|flag false)
                   loaded $ updater app.schema/store
                     app.schema/Op :api-data $ app.schema/schema-from-json raw
                     , |load 1
